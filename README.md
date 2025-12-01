@@ -24,22 +24,25 @@ This project provides a Time Machine-like backup system for Linux machines using
    ```
 
 ### Borg Repository Initialization (per machine)
-1. On each machine, initialize its own repo on the server:
+1. On each machine, initialize its own repo on the server (using the computer's hostname):
    ```bash
-   borg init --encryption=repokey-blake2 lea@morse:/home/lea/borg-backups/orin3
+   HOSTNAME=$(hostname)
+   borg init --encryption=repokey-blake2 lea@morse:/home/lea/borg-backups/$HOSTNAME
    ```
 2. Export and store the key safely:
    ```bash
    mkdir -p ~/keys
-   borg key export lea@morse:/home/lea/borg-backups/orin3 ~/keys/encrypted-key-backup-orin3
+   borg key export lea@morse:/home/lea/borg-backups/$(hostname) ~/keys/encrypted-key-backup-$(hostname)
    ```
 
+borg create --progress --stats $REPO::"$(date +%Y-%m-%dT%H:%M:%S)" / $EXCLUDES >> "$LOGFILE" 2>&1
 ## Backup Script
 Script: `/home/lea/Scripts/backup_borg.sh`
 ```bash
 #!/bin/bash
+HOSTNAME=$(hostname)
 LOGFILE="/var/log/borg-backup.log"
-REPO="lea@morse:/home/lea/borg-backups/orin3"
+REPO="lea@morse:/home/lea/borg-backups/$HOSTNAME"
 EXCLUDES="--exclude /proc --exclude /tmp --exclude /dev --exclude /sys --exclude /run --exclude /mnt --exclude /media --exclude /lost+found"
 
 borg create --progress --stats $REPO::"$(date +%Y-%m-%dT%H:%M:%S)" / $EXCLUDES >> "$LOGFILE" 2>&1
@@ -49,11 +52,11 @@ SUMMARY=$(awk '/^Repository:/, /^-+$/' "$LOGFILE" | tail -n 30)
 if command -v notify-send >/dev/null; then
    export DISPLAY=:0
    export XAUTHORITY=/home/lea/.Xauthority
-   sudo -u lea DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u lea)/bus" notify-send "Borg Backup Summary (orin3)" "$SUMMARY"
+   sudo -u lea DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u lea)/bus" notify-send "Borg Backup Summary ($HOSTNAME)" "$SUMMARY"
 fi
 ```
 - Logs output to `/var/log/borg-backup.log`
-- Sends a desktop notification with the last summary
+- Sends a desktop notification with the last summary (shows the computer name)
 
 ## Cron Job Setup
 Edit root’s crontab:
