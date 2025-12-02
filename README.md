@@ -1,3 +1,48 @@
+## Appendix: orin2 Setup and Troubleshooting
+
+### Summary of Issues and Solutions
+
+On orin2, additional steps were required to get Borg working reliably for full system backups with minimal security concerns. The following details the process and lessons learned:
+
+- **Repository Initialization:**
+   - The repository was re-initialized with `--encryption=none` to avoid all passphrase and trust prompt issues, as security was not a concern for this data.
+   - Command used:
+      ```bash
+      borg init --encryption=none lea@morse:/home/lea/borg-backups/orin2
+      ```
+
+- **Trust Prompt (Unencrypted Repository):**
+   - When accessing a new unencrypted repository, Borg prompts:
+      ```
+      Warning: Attempting to access a previously unknown unencrypted repository!
+      Do you want to continue? [yN]
+      ```
+   - This prompt must be answered interactively as root (not via cron or script). Once you answer `y`, Borg caches the trust and future runs (including cron) will not prompt again.
+
+- **Root Environment and sudo -i:**
+   - To ensure Borg caches trust for the correct user, run the trust command in a true root login shell:
+      ```bash
+      sudo -i
+      borg info lea@morse:/home/lea/borg-backups/orin2
+      ```
+      - `sudo -i` starts a root login shell, ensuring the environment (especially HOME) matches what cron uses for root.
+      - Only in this environment will Borg cache trust in `/root/.config/borg/security/` for root.
+
+- **Manual Backup Before Cron:**
+   - Always run a manual backup as root first to confirm everything works and trust is cached:
+      ```bash
+      sudo bash /home/lea/orin-scripts/backup_borg.sh
+      ```
+   - Only then set up the cron job for automated backups.
+
+- **SSH Key Authentication:**
+   - Ensure passwordless SSH from orin2 to morse as the backup user (lea) is working, or Borg will fail to connect non-interactively.
+
+- **General Advice:**
+   - If you see repeated trust prompts or aborts, check the contents and permissions of `/root/.config/borg/security/`.
+   - Always use a real terminal (not VS Code) for interactive Borg commands and crontab editing.
+
+These steps resolved all issues on orin2 and enabled reliable, unattended full system backups with Borg.
 # Borg System Backup & Restore Documentation
 
 ## Overview
@@ -59,11 +104,15 @@ fi
 - Sends a desktop notification with the last summary (shows the computer name)
 
 ## Cron Job Setup
-Edit root’s crontab:
+
+### Editing crontab with nano (not VS Code)
+By default, `crontab -e` may try to open in VS Code. To force nano as the editor, use:
 ```bash
-sudo crontab -e
+sudo EDITOR=nano crontab -e
 ```
-Add (for daily 2am):
+This ensures crontab opens in nano, which is more reliable in terminal environments.
+
+Add your cron job (for daily 2am):
 ```
 0 2 * * * /home/lea/Scripts/backup_borg.sh
 ```
@@ -90,11 +139,36 @@ borg extract lea@morse:/home/lea/borg-backups/orin3::ARCHIVE_NAME path/to/restor
 - Check `/var/log/borg-backup.log` and desktop notifications
 - Keep Borg key backups safe
 
+
 ## Troubleshooting
 - Check `/var/log/borg-backup.log` for errors
 - Ensure SSH key-based auth works for root
 - Use `borg check` to verify repo integrity
 - For notification issues, ensure `libnotify-bin` is installed and script runs in a graphical session
+
+### Borg repository trust prompt
+If you see:
+```
+Warning: Attempting to access a previously unknown unencrypted repository!
+Do you want to continue? [yN] Aborting.
+Cache initialization aborted
+```
+Run the following command manually as root (or the user running the backup) and answer `y` to trust the repository:
+```bash
+sudo -E borg info lea@morse:/home/lea/borg-backups/<hostname>
+```
+This will cache the trust so future backups (including cron jobs) run non-interactively.
+
+### Borg passphrase automation
+For encrypted repositories, Borg requires a passphrase. Do **not** store this in your script or version control. Instead, set it in your environment before running the script:
+```bash
+export BORG_PASSPHRASE='your-passphrase'
+sudo -E bash /home/lea/orin-scripts/backup_borg.sh
+```
+Or use a secrets manager or BORG_PASSCOMMAND for better security.
+
+### Editor issues (nano in VS Code)
+Running `nano` in a VS Code terminal can be problematic (display/input issues). Always run `nano` from a proper terminal (outside VS Code) for best results, especially when editing crontab or system files.
 
 ---
 

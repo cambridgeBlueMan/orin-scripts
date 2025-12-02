@@ -2,6 +2,11 @@
 
 # Borg backup script for current machine
 # Logs output to /var/log/borg-backup.log
+echo "DATE: $(date)" >> /tmp/borg-cron-debug.txt
+echo "USER: $(whoami)" >> /tmp/borg-cron-debug.txt
+echo "HOME: $HOME" >> /tmp/borg-cron-debug.txt
+env >> /tmp/borg-cron-debug.txt
+
 
 HOSTNAME=$(hostname)
 LOGFILE="/var/log/borg-backup.log"
