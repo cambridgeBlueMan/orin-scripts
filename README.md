@@ -82,7 +82,7 @@ This project provides a Time Machine-like backup system for Linux machines using
 
 borg create --progress --stats $REPO::"$(date +%Y-%m-%dT%H:%M:%S)" / $EXCLUDES >> "$LOGFILE" 2>&1
 ## Backup Script
-Script: `/home/lea/Scripts/backup_borg.sh`
+Script: `/home/lea/orin-scripts/backup_borg.sh`
 ```bash
 #!/bin/bash
 HOSTNAME=$(hostname)
